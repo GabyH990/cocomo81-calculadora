@@ -1,0 +1,23 @@
+# Config locales (no subir credenciales)
+config.php
+public/config.php
+
+# Dependencias (por si aparecen)
+vendor/
+node_modules/
+
+# Generados / temporales
+*.log
+*.tmp
+*.cache
+*.zip
+*.tar
+*.gz
+*.pdf
+tree.txt
+
+# SO / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
