@@ -28,7 +28,7 @@
     .blob.two{width:360px;height:360px;background:#7c3aed;bottom:-140px;right:-100px;animation-delay:-6s}
     @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-18px)}}
     /* Footer override for home spacing */
-    .footer{margin:-14px 0 10px}
+    .footer{margin:-4px 0 10px}
   </style>
 </head>
 <body>
@@ -49,7 +49,7 @@
     </div>
   </div>
 
-  <div class="container" id="que-es" style="margin-top:-28px;margin-bottom:18px">
+  <div class="container" id="que-es" style="margin-top:-138px;margin-bottom:18px">
     <div class="card" style="border-radius:16px">
       <h2 style="margin:0 0 8px;font-size:clamp(1.1rem,.9rem + 1vw,1.5rem)">¿Qué es COCOMO ’81 (Intermedio)?</h2>
       <p style="color:var(--muted);margin:0">
@@ -61,5 +61,6 @@
   </div>
 
   <div class="footer">Desarrolladores: <b>Heretichi</b>, <b>Gabriela</b>, <b>Medina Villalba Gerardo</b> y <b>Vera Sofia</b></div>
+  
 </body>
 </html>

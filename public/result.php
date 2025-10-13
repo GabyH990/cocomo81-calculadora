@@ -81,7 +81,7 @@ if (!empty($result['ok'])) {
       <!-- Indicadores principales -->
       <div class="kpi">
         <div class="pill">Modo: <b><?= htmlspecialchars($result['modo']) ?></b></div>
-        <div class="pill">KSLOC: <b><?= number_format($result['ksloc'],3,',','.') ?></b></div>
+        <div class="pill">KSLOC: <b><?= number_format($result['ksloc'],2,',','.') ?></b></div>
         <div class="pill">
           a=<b><?= $result['coef']['a'] ?></b>, 
           b=<b><?= $result['coef']['b'] ?></b>, 

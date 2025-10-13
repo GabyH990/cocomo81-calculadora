@@ -4,15 +4,20 @@ declare(strict_types=1);
 
 final class Cocomo
 {
+    // Redondeo a 2 decimales, HALF_DOWN: .005 NO sube; >.005 sí sube
+    private static function r2(float $n): float {
+        return round($n, 2, PHP_ROUND_HALF_DOWN);
+    }
+
     public static function modos(): array {
         return [
             'organico' => [
                 'label' => 'Orgánico',
-                'a' => 3.2, 'b' => 1.05, 'c' => 2.5, 'd' => 0.38,
+                'a' => 2.4, 'b' => 1.05, 'c' => 2.5, 'd' => 0.38,
                 'fases' => [
-                    'Planificación y requisitos' => 0.06,
-                    'Diseño del producto'        => 0.16,
-                    'Diseño detallado'           => 0.26,
+                    'Planificación y requisitos'     => 0.06,
+                    'Diseño del producto'            => 0.16,
+                    'Diseño detallado'               => 0.26,
                     'Codificación y prueba unitaria' => 0.42,
                     'Integración y prueba final'     => 0.10,
                 ],
@@ -21,20 +26,20 @@ final class Cocomo
                 'label' => 'Semiacoplado',
                 'a' => 3.0, 'b' => 1.12, 'c' => 2.5, 'd' => 0.35,
                 'fases' => [
-                    'Planificación y requisitos' => 0.08,
-                    'Diseño del producto'        => 0.18,
-                    'Diseño detallado'           => 0.25,
+                    'Planificación y requisitos'     => 0.08,
+                    'Diseño del producto'            => 0.18,
+                    'Diseño detallado'               => 0.25,
                     'Codificación y prueba unitaria' => 0.40,
                     'Integración y prueba final'     => 0.09,
                 ],
             ],
             'empotrado' => [
                 'label' => 'Empotrado',
-                'a' => 2.8, 'b' => 1.20, 'c' => 2.5, 'd' => 0.32,
+                'a' => 3.6, 'b' => 1.20, 'c' => 2.5, 'd' => 0.32,
                 'fases' => [
-                    'Planificación y requisitos' => 0.10,
-                    'Diseño del producto'        => 0.18,
-                    'Diseño detallado'           => 0.24,
+                    'Planificación y requisitos'     => 0.10,
+                    'Diseño del producto'            => 0.18,
+                    'Diseño detallado'               => 0.24,
                     'Codificación y prueba unitaria' => 0.36,
                     'Integración y prueba final'     => 0.12,
                 ],
@@ -82,6 +87,9 @@ final class Cocomo
         return (float)$s;
     }
 
+    // ---------------------------------------------------------
+    // FUNCIÓN CALCULAR (Costo = P × salario; EAF redondeado antes del PM)
+    // ---------------------------------------------------------
     public static function calcular(array $input): array
     {
         $modos = self::modos();
@@ -99,9 +107,12 @@ final class Cocomo
 
         $usaDrivers = ($input['tiene_cd'] ?? 'si') === 'si';
 
-        $eaf = 1.0; $emsUsados = [];
+        // EAF exacto (producto de EMs)
+        $eaf_full = 1.0;
+        $emsUsados = [];
+
         if ($usaDrivers) {
-            forEach ($drivers as $k => $def) {
+            foreach ($drivers as $k => $def) {
                 $incluido = isset($input['include'][$k]) && $input['include'][$k] === '1';
                 if (!$incluido) continue;
                 $nivel = $input['nivel'][$k] ?? null;
@@ -110,25 +121,45 @@ final class Cocomo
                     continue;
                 }
                 $em = (float)$def['niveles'][$nivel];
-                $eaf *= $em;
-                $emsUsados[$k] = ['label'=>$def['label'], 'nivel'=>$nivel, 'valor'=>$em];
+                $eaf_full *= $em;
+                $emsUsados[$k] = ['label'=>$def['label'],'nivel'=>$nivel,'valor'=>$em];
             }
         }
 
-        if ($errors) return ['ok'=>false,'errors'=>$errors];
+        if ($errors) return ['ok' => false, 'errors' => $errors];
 
         $m = $modos[$modoKey];
-        $a=$m['a']; $b=$m['b']; $c=$m['c']; $d=$m['d'];
+        $a = $m['a']; $b = $m['b']; $c = $m['c']; $d = $m['d'];
 
-        $pm_nominal = $a * pow($ksloc, $b);
-        $pm = $pm_nominal * $eaf;
-        $tdev = $c * pow($pm, $d);
-        $equipo = $tdev > 0 ? $pm / $tdev : 0.0;
-        $costo = $salario > 0 ? $pm * $salario : 0.0;
+        // ===== Cálculo en doble precisión =====
+        $pm_nominal_full = $a * pow($ksloc, $b);
+
+        // *** CLAVE PARA COINCIDIR CON EL PRÁCTICO ***
+        // Usar EAF redondeado a 2 decimales ANTES de calcular PM
+        $eaf_calc       = self::r2($eaf_full);        // p.ej. 1.08
+        $pm_full        = $pm_nominal_full * $eaf_calc;
+
+        $tdev_full      = $c * pow($pm_full, $d);
+        $equipo_full    = $tdev_full > 0 ? $pm_full / $tdev_full : 0.0;
+
+        // ===== Redondeo SOLO para salida (HALF_DOWN) =====
+        $eaf        = $eaf_calc;                      // ya está con 2 decimales
+        $pm_nominal = self::r2($pm_nominal_full);
+        $pm         = self::r2($pm_full);
+        $tdev       = self::r2($tdev_full);
+        $equipo     = self::r2($equipo_full);
+
+        // Costo total = P × salario
+        $costo      = self::r2(($salario > 0 ? $equipo * $salario : 0.0));
+
         $nombreProyecto = $input['nombre_proyecto'] ?? 'Sin nombre';
-        $fechaInforme = date('d/m/Y H:i:s'); // formato: 04/10/2025 11:35:20
+        $fechaInforme   = date('d/m/Y H:i:s');
+
+        // PM por fases (desde PM redondeado, para que sume consistente)
         $pm_fases = [];
-        foreach ($m['fases'] as $fase => $pct) $pm_fases[$fase] = $pm * $pct;
+        foreach ($m['fases'] as $fase => $pct) {
+            $pm_fases[$fase] = self::r2($pm * $pct);
+        }
 
         return [
             'ok' => true,
@@ -136,18 +167,17 @@ final class Cocomo
             'modo' => $m['label'],
             'ksloc' => $ksloc,
             'coef' => compact('a','b','c','d'),
-            'eaf' => $eaf,
-            'pm_nominal' => $pm_nominal,
-            'pm' => $pm,
+            'eaf' => $eaf,                // 2 dec
+            'pm_nominal' => $pm_nominal,  // 2 dec
+            'pm' => $pm,                  // 2 dec → con Semi/50KLOC sale 259,05
             'tdev' => $tdev,
             'equipo' => $equipo,
             'salario' => $salario,
-            'costo' => $costo,
+            'costo' => $costo,            // P × salario
             'ems' => $emsUsados,
             'pm_fases' => $pm_fases,
             'nombre_proyecto' => $nombreProyecto,
             'fecha_informe' => $fechaInforme,
-
         ];
     }
 }

@@ -42,10 +42,10 @@ if ($hasPayload && $factor && $nivelesDef) {
 
     // Asegurar inclusión del factor elegido y setear nivel
     if (!isset($in['drivers'][$factor])) $in['drivers'][$factor] = [];
+    // *** IMPORTANTE: tu app usa 'incluir' (no 'on') ***
     $in['drivers'][$factor]['incluir'] = '1';
 
     // El nivel puede ser guardado por clave o por etiqueta; soportamos ambos
-    // Guardamos la "clave de nivel" tal como aparece en la definición cuando sea posible
     $nivelKey = $nivelEtiqueta;
     $in['drivers'][$factor]['nivel'] = $nivelKey;
 
@@ -89,14 +89,46 @@ function hint($txt){ echo '<p class="muted" style="margin:.2rem 0 0">'.$txt.'</p
     .table th,.table td{border:1px solid #1f2a44;padding:.5rem;text-align:left}
     .kpi{display:flex;gap:8px;flex-wrap:wrap}
     .pill{background:#102040;border:1px solid #1f2a44;border-radius:999px;padding:.3rem .6rem}
-    .btn{background:#2563eb;color:#fff;border:0;border-radius:8px;padding:.6rem .9rem;text-decoration:none;display:inline-block}
+    .btn{background:#2563eb;color:#fff;border:0;border-radius:8px;padding:.6rem .9rem;text-decoration:none;display:inline-block;cursor:pointer}
+    .btn:hover{filter:brightness(1.05)}
+    .btn.secondary{background:#334155}
     .muted{color:#9ca3af}
+    .nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+    .link{color:#93c5fd;text-decoration:none}.link:hover{text-decoration:underline}
   </style>
 </head>
 <body>
 <div class="container">
-  <a href="index.php" class="btn" style="background:#334155">← Inicio</a>
-  <a href="form.php" class="btn" style="margin-left:6px">Cargar datos</a>
+
+  <!-- NAV: Inicio / Recalcular en Resultados (mantener datos) / Volver al formulario (mantener datos) -->
+  <div class="nav">
+    <!-- 1) Inicio -->
+    <a href="index.php" class="link">← Inicio</a>
+
+    <!-- 2) Recalcular en Resultados (mantener datos) -->
+    <form method="post" action="result.php" style="display:inline;">
+      <?php foreach($basePost as $k=>$v): ?>
+        <?php if(is_array($v)): foreach($v as $k2=>$v2): ?>
+          <input type="hidden" name="<?= htmlspecialchars($k) ?>[<?= htmlspecialchars($k2) ?>]" value="<?= htmlspecialchars((string)$v2) ?>">
+        <?php endforeach; else: ?>
+          <input type="hidden" name="<?= htmlspecialchars($k) ?>" value="<?= htmlspecialchars((string)$v) ?>">
+        <?php endif; ?>
+      <?php endforeach; ?>
+      <button type="submit" class="btn">↻ Recalcular en Resultados (mantener datos)</button>
+    </form>
+
+    <!-- 3) Volver al formulario (prellenado) -->
+    <form method="post" action="form.php" style="display:inline;">
+      <?php foreach($basePost as $k=>$v): ?>
+        <?php if(is_array($v)): foreach($v as $k2=>$v2): ?>
+          <input type="hidden" name="<?= htmlspecialchars($k) ?>[<?= htmlspecialchars($k2) ?>]" value="<?= htmlspecialchars((string)$v2) ?>">
+        <?php endforeach; else: ?>
+          <input type="hidden" name="<?= htmlspecialchars($k) ?>" value="<?= htmlspecialchars((string)$v) ?>">
+        <?php endif; ?>
+      <?php endforeach; ?>
+      <button type="submit" class="btn secondary">← Volver al formulario (mantener datos)</button>
+    </form>
+  </div>
 
   <h1>Análisis de sensibilidad</h1>
 
@@ -125,6 +157,7 @@ function hint($txt){ echo '<p class="muted" style="margin:.2rem 0 0">'.$txt.'</p
     <?php if ($factor && $nivelesDef): ?>
       <div class="card">
         <h3 style="margin-top:0">Factor analizado: <?= htmlspecialchars($factor) ?> — <?= htmlspecialchars($driversDef[$factor]['label'] ?? '') ?></h3>
+        <p class="muted">Se mantiene el caso base y se recorre cada nivel permitido del factor, recalculando PM/TDEV/Equipo/Costo. El EAF cambia únicamente por este factor (los demás EM quedan como en el caso base).</p>
         <table class="table">
           <thead>
             <tr>
@@ -138,7 +171,7 @@ function hint($txt){ echo '<p class="muted" style="margin:.2rem 0 0">'.$txt.'</p
             </tr>
           </thead>
           <tbody>
-            <?php foreach ($comparaciones as $row): ?>
+            <?php if ($comparaciones): foreach ($comparaciones as $row): ?>
               <tr>
                 <td><?= htmlspecialchars($row['nivel']) ?></td>
                 <td><?= number_format($row['em'],2,',','.') ?></td>
@@ -148,15 +181,45 @@ function hint($txt){ echo '<p class="muted" style="margin:.2rem 0 0">'.$txt.'</p
                 <td><?= number_format($row['equipo'],2,',','.') ?></td>
                 <td><?= number_format($row['costo'],2,',','.') ?></td>
               </tr>
-            <?php endforeach; ?>
+            <?php endforeach; else: ?>
+              <tr><td colspan="7">No se pudo recalcular. Verificá que el formulario envíe drivers con estructura <code>drivers[CODIGO][nivel]</code> y <code>drivers[CODIGO][incluir]</code>.</td></tr>
+            <?php endif; ?>
           </tbody>
         </table>
-        <?php if (!$comparaciones): ?>
-          <?php hint('No se pudo recalcular. Es posible que la estructura de drivers esperada por Cocomo::calcular sea distinta. Verificá que el formulario envíe drivers con estructura drivers[CODIGO][nivel] + drivers[CODIGO][incluir].'); ?>
-        <?php endif; ?>
       </div>
+
+      <!-- Cambiar rápidamente de factor manteniendo el caso base -->
+      <div class="card" style="margin-top:10px">
+        <h4>Probar otro factor</h4>
+        <form method="post" action="sensitivity.php" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <label for="factor2">Factor:</label>
+          <select id="factor2" name="factor" required>
+            <?php foreach ($driversDef as $code=>$def): ?>
+              <option value="<?= htmlspecialchars($code) ?>" <?= $code===$factor ? 'selected' : '' ?>>
+                <?= htmlspecialchars($code.' — '.$def['label']) ?>
+              </option>
+            <?php endforeach; ?>
+          </select>
+
+          <!-- Reinyectar todo el caso base -->
+          <?php foreach($basePost as $k=>$v): if($k==='factor') continue; ?>
+            <?php if(is_array($v)): foreach($v as $k2=>$v2): ?>
+              <input type="hidden" name="<?= htmlspecialchars($k) ?>[<?= htmlspecialchars($k2) ?>]" value="<?= htmlspecialchars((string)$v2) ?>">
+            <?php endforeach; else: ?>
+              <input type="hidden" name="<?= htmlspecialchars($k) ?>" value="<?= htmlspecialchars((string)$v) ?>">
+            <?php endif; ?>
+          <?php endforeach; ?>
+
+          <button class="btn" type="submit">Ver impacto</button>
+        </form>
+      </div>
+
     <?php endif; ?>
   <?php endif; ?>
+
+  <div class="footer" style="margin-top:16px">
+    Desarrolladores: <b>Heretichi</b>, <b>Gabriela</b>, <b>Medina Villalba Gerardo</b> y <b>Vera Sofía</b>
+  </div>
 </div>
 </body>
 </html>
